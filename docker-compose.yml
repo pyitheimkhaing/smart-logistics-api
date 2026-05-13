@@ -1,0 +1,67 @@
+services:
+  api:
+    build: .
+    container_name: smart-logistics-api
+
+    ports:
+      - "8000:8000"
+
+    env_file:
+      - .env
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+
+    container_name: smart-logistics-db
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 2@uG1999
+      POSTGRES_DB: smart_logistics_db
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+
+    container_name: smart-logistics-redis
+
+    ports:
+      - "6379:6379"
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build: .
+
+    container_name: smart-logistics-worker
+
+    command: celery -A app.celery_worker worker --loglevel=info
+
+    depends_on:
+      redis:
+        condition: service_healthy
+
+    env_file:
+      - .env
+
+volumes:
+  postgres_data:
